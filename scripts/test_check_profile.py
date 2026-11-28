@@ -53,6 +53,30 @@ class ProfileCheckTests(unittest.TestCase):
         parser = self.parse('<img src="assets/pro-footer.svg" alt="Gradient waving footer">')
         self.assertIn("obsolete artwork", " ".join(parser.errors))
 
+    def test_malformed_svg_is_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "broken.svg").write_text('<svg><path></svg>', encoding="utf-8")
+            with patch.object(checker, "ROOT", root):
+                parser = self.parse('<img src="broken.svg" alt="Example">')
+            self.assertIn("invalid SVG", " ".join(parser.errors))
+
+    def test_non_svg_xml_is_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "wrong.svg").write_text('<html/>', encoding="utf-8")
+            with patch.object(checker, "ROOT", root):
+                parser = self.parse('<img src="wrong.svg" alt="Example">')
+            self.assertIn("invalid SVG", " ".join(parser.errors))
+
+    def test_valid_svg_is_accepted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "valid.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M0 0h20"/></svg>', encoding="utf-8")
+            with patch.object(checker, "ROOT", root):
+                parser = self.parse('<img src="valid.svg" alt="Example">')
+            self.assertEqual(parser.errors, [])
+
     def test_remote_badges_do_not_need_network(self):
         parser = self.parse('<img src="https://example.invalid/counter.svg" alt="Views">')
         self.assertEqual(parser.errors, [])

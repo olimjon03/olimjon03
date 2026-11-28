@@ -3,6 +3,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import sys
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,6 +32,14 @@ class ProfileImages(HTMLParser):
         target = (ROOT / unquote(parsed.path)).resolve()
         if not target.is_relative_to(ROOT) or not target.is_file():
             self.errors.append(f"{self.name}: missing or unsafe local asset {src}")
+            return
+        if target.suffix.lower() == ".svg":
+            try:
+                root = ET.parse(target).getroot()
+                if root.tag not in ("svg", "{http://www.w3.org/2000/svg}svg"):
+                    self.errors.append(f"{self.name}: invalid SVG root in {src}")
+            except (ET.ParseError, OSError):
+                self.errors.append(f"{self.name}: invalid SVG or unreadable asset {src}")
         if parsed.path == "assets/pro-hero.svg" and "Build with purpose" not in attrs.get("alt", "") and "목적" not in attrs.get("alt", ""):
             self.errors.append(f"{self.name}: banner alt must describe its message")
         if parsed.path == "assets/pro-footer.svg" and "waving" in attrs.get("alt", "").lower():
